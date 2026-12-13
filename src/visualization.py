@@ -73,25 +73,28 @@ def plot_state_history(
 
 def create_baseline_tables(metrics: dict[str, Any]) -> tuple[pd.DataFrame, pd.DataFrame]:
     """Jupyter Notebook için istasyon bazlı ve sistem geneli özet tabloları oluşturur."""
+    def rounded(value, digits=3, scale=1):
+        return "N/A" if value is None else round(value * scale, digits)
+
     stage_rows = []
     for stage in STAGES:
         stage_rows.append({
             "Stage": STAGE_LABELS[stage],
-            "Avg Queue Delay (min)": round(metrics["avg_queue_delay"].get(stage, 0.0), 3),
-            "Time-Avg Queue Length": round(metrics["avg_queue_length"].get(stage, 0.0), 3),
-            "Server Utilization (%)": round(metrics["server_utilization"].get(stage, 0.0) * 100, 2),
+            "Avg Queue Delay (min)": rounded(metrics["mean_wait_by_stage"][stage]),
+            "Time-Avg Queue Length": rounded(metrics["mean_queue_by_stage"][stage]),
+            "Server Utilization (%)": rounded(metrics["utilization_by_stage"][stage], 2, 100),
         })
     stage_df = pd.DataFrame(stage_rows)
 
-    counts = metrics["outcome_counts"]
+    outcomes = metrics["mean_system_time_by_outcome"]
     summary_rows = [
-        {"Metric": "Total Arrivals", "Value": counts["arrivals"]},
-        {"Metric": "Overall Avg System Time (min)", "Value": round(metrics["avg_system_time"], 3)},
-        {"Metric": "Direct Pass Avg Time (min)", "Value": round(metrics["direct_pass_avg_time"], 3)},
-        {"Metric": "Re-Test Pass Avg Time (min)", "Value": round(metrics["retest_pass_avg_time"], 3)},
-        {"Metric": "Rejected Avg Time (min)", "Value": round(metrics["rejected_avg_time"], 3)},
-        {"Metric": "Rejection Rate (%)", "Value": round(metrics["rejection_rate"] * 100, 2)},
-        {"Metric": "Time-Avg Vehicles in System", "Value": round(metrics["avg_system_population"], 3)},
+        {"Metric": "Total Arrivals", "Value": metrics["arrivals"]},
+        {"Metric": "Overall Avg System Time (min)", "Value": rounded(metrics["mean_system_time"])},
+        {"Metric": "Direct Pass Avg Time (min)", "Value": rounded(outcomes["direct_pass"])},
+        {"Metric": "Re-Test Pass Avg Time (min)", "Value": rounded(outcomes["retest_pass"])},
+        {"Metric": "Rejected Avg Time (min)", "Value": rounded(outcomes["rejected"])},
+        {"Metric": "Rejection Rate (%)", "Value": rounded(metrics["rejection_rate"], 2, 100)},
+        {"Metric": "Time-Avg Vehicles in System", "Value": rounded(metrics["mean_number_in_system"])},
     ]
     summary_df = pd.DataFrame(summary_rows)
 

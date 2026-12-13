@@ -35,8 +35,8 @@ def summarize(result: RunResult) -> dict[str, Any]:
         if visit.stage in waits_by_stage:
             waits_by_stage[visit.stage].append(visit.started_at - visit.queued_at)
 
-    avg_queue_delay = {
-        stage: float(np.mean(waits)) if waits else 0.0
+    mean_wait_by_stage = {
+        stage: float(np.mean(waits)) if waits else None
         for stage, waits in waits_by_stage.items()
     }
 
@@ -56,40 +56,41 @@ def summarize(result: RunResult) -> dict[str, Any]:
 
     total_completed = len(result.vehicles)
     rejected_count = len(outcome_times["rejected"])
-    rejection_rate = (rejected_count / result.arrivals) if result.arrivals > 0 else 0.0
+    rejection_rate = (rejected_count / result.arrivals) if result.arrivals > 0 else None
 
     # --- 3. Zamana Bağlı Kuyruk Uzunlukları, Popülasyon ve Kullanım Oranı (Issue #5) ---
     t_end = result.observation_end
-    avg_queue_length: dict[str, float] = {}
-    server_utilization: dict[str, float] = {}
+    mean_queue_by_stage: dict[str, float] = {}
+    utilization_by_stage: dict[str, float] = {}
 
     for stage in STAGES:
         q_points = [(snap.time, float(snap.queues.get(stage, 0))) for snap in result.history]
         b_points = [(snap.time, float(snap.busy.get(stage, 0))) for snap in result.history]
 
-        avg_queue_length[stage] = calculate_time_weighted_average(q_points, t_end)
+        mean_queue_by_stage[stage] = calculate_time_weighted_average(q_points, t_end)
         avg_busy = calculate_time_weighted_average(b_points, t_end)
         cap = result.capacities.get(stage, 1)
-        server_utilization[stage] = (avg_busy / cap) if cap > 0 else 0.0
+        utilization_by_stage[stage] = (avg_busy / cap) if cap > 0 else 0.0
 
     sys_pop_points = [(snap.time, float(snap.in_system)) for snap in result.history]
-    avg_system_population = calculate_time_weighted_average(sys_pop_points, t_end)
+    mean_number_in_system = calculate_time_weighted_average(sys_pop_points, t_end)
 
     return {
-        "avg_queue_delay": avg_queue_delay,
-        "avg_system_time": float(np.mean(all_sys_times)) if all_sys_times else 0.0,
-        "direct_pass_avg_time": float(np.mean(outcome_times["direct_pass"])) if outcome_times["direct_pass"] else 0.0,
-        "retest_pass_avg_time": float(np.mean(outcome_times["retest_pass"])) if outcome_times["retest_pass"] else 0.0,
-        "rejected_avg_time": float(np.mean(outcome_times["rejected"])) if outcome_times["rejected"] else 0.0,
+        "mean_wait_by_stage": mean_wait_by_stage,
+        "mean_system_time": float(np.mean(all_sys_times)) if all_sys_times else None,
+        "mean_system_time_by_outcome": {
+            outcome: float(np.mean(times)) if times else None
+            for outcome, times in outcome_times.items()
+        },
+        "arrivals": result.arrivals,
         "outcome_counts": {
             "direct_pass": len(outcome_times["direct_pass"]),
             "retest_pass": len(outcome_times["retest_pass"]),
             "rejected": rejected_count,
             "total_completed": total_completed,
-            "arrivals": result.arrivals,
         },
         "rejection_rate": rejection_rate,
-        "avg_queue_length": avg_queue_length,
-        "avg_system_population": avg_system_population,
-        "server_utilization": server_utilization,
+        "mean_queue_by_stage": mean_queue_by_stage,
+        "mean_number_in_system": mean_number_in_system,
+        "utilization_by_stage": utilization_by_stage,
     }

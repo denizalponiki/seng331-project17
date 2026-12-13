@@ -56,21 +56,21 @@ def test_summarize_metrics():
     metrics = summarize(result)
 
     # Registration waits: (2-0)=2, (5-1)=4 -> avg = 3.0
-    assert metrics["avg_queue_delay"]["registration"] == pytest.approx(3.0)
-    assert metrics["avg_queue_delay"]["emissions"] == pytest.approx(0.0)
+    assert metrics["mean_wait_by_stage"]["registration"] == pytest.approx(3.0)
+    assert metrics["mean_wait_by_stage"]["emissions"] == pytest.approx(0.0)
 
     # System times: 20, 40, 30, 20 -> avg = 27.5
-    assert metrics["avg_system_time"] == pytest.approx(27.5)
-    assert metrics["direct_pass_avg_time"] == pytest.approx(20.0)
-    assert metrics["retest_pass_avg_time"] == pytest.approx(40.0)
-    assert metrics["rejected_avg_time"] == pytest.approx(30.0)
+    assert metrics["mean_system_time"] == pytest.approx(27.5)
+    assert metrics["mean_system_time_by_outcome"]["direct_pass"] == pytest.approx(20.0)
+    assert metrics["mean_system_time_by_outcome"]["retest_pass"] == pytest.approx(40.0)
+    assert metrics["mean_system_time_by_outcome"]["rejected"] == pytest.approx(30.0)
     assert metrics["rejection_rate"] == pytest.approx(0.25)
 
     # Time-weighted: t=2..6 (dt=4) over T=10
-    assert metrics["avg_queue_length"]["registration"] == pytest.approx(0.4)
-    assert metrics["avg_system_population"] == pytest.approx(1.6)  # 4 * 4 / 10
-    assert metrics["server_utilization"]["registration"] == pytest.approx(0.4)  # (2*4 / 10) / 2
-    assert metrics["server_utilization"]["adjustment"] == pytest.approx(0.4)    # (1*4 / 10) / 1
+    assert metrics["mean_queue_by_stage"]["registration"] == pytest.approx(0.4)
+    assert metrics["mean_number_in_system"] == pytest.approx(1.6)  # 4 * 4 / 10
+    assert metrics["utilization_by_stage"]["registration"] == pytest.approx(0.4)  # (2*4 / 10) / 2
+    assert metrics["utilization_by_stage"]["adjustment"] == pytest.approx(0.4)    # (1*4 / 10) / 1
 
 
 def test_visualization_and_tables():
@@ -84,3 +84,39 @@ def test_visualization_and_tables():
     fig_q, fig_b = plot_state_history(result)
     assert fig_q is not None
     assert fig_b is not None
+
+def test_summary_contract_and_missing_means():
+    result = _sample_run_result()
+    metrics = summarize(result)
+    assert set(metrics) == {
+        "mean_wait_by_stage", "mean_queue_by_stage", "utilization_by_stage",
+        "mean_system_time", "mean_system_time_by_outcome",
+        "mean_number_in_system", "rejection_rate", "arrivals", "outcome_counts",
+    }
+    assert metrics["arrivals"] == 4
+    assert metrics["mean_wait_by_stage"]["brake"] is None
+    assert metrics["mean_wait_by_stage"]["adjustment"] is None
+    assert metrics["mean_wait_by_stage"]["emissions"] == 0.0
+    assert metrics["mean_queue_by_stage"]["brake"] == 0.0
+    result.vehicles = [result.vehicles[0]]
+    result.arrivals = 1
+    metrics = summarize(result)
+    assert metrics["mean_system_time_by_outcome"]["rejected"] is None
+    assert metrics["mean_system_time_by_outcome"]["retest_pass"] is None
+    stage_df, summary_df = create_baseline_tables(metrics)
+    assert stage_df.loc[2, "Avg Queue Delay (min)"] == "N/A"
+    assert summary_df.loc[4, "Value"] == "N/A"
+
+
+def test_empty_day():
+    result = _sample_run_result()
+    result.arrivals = 0
+    result.visits = []
+    result.vehicles = []
+    result.history = result.history[:1]
+    metrics = summarize(result)
+    assert metrics["mean_system_time"] is None
+    assert metrics["rejection_rate"] is None
+    assert all(x is None for x in metrics["mean_wait_by_stage"].values())
+    assert all(x == 0 for x in metrics["utilization_by_stage"].values())
+    create_baseline_tables(metrics)
