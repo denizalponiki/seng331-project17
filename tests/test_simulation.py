@@ -157,3 +157,37 @@ def test_failure_rates_close_to_parameters():
 def test_invalid_capacity():
     with pytest.raises(ValueError):
         run_simulation(replace(SimulationConfig(), mechanics=0), seed=1)
+
+
+def test_baseline_resources_and_service_time_ranges():
+    result = run_simulation(SimulationConfig(), seed=8)
+    assert result.capacities == {"registration": 2, "emissions": 2, "brake": 2, "adjustment": 1}
+    for visit in result.visits:
+        service = visit.ended_at - visit.started_at
+        if visit.stage == "registration":
+            assert 2 <= service <= 5
+        elif visit.stage == "brake":
+            assert 6 <= service <= 10
+        else:
+            assert service > 0  # emissions resampled if non-positive; adjustment exponential
+
+
+def test_mean_interarrival_close_to_four_minutes():
+    gaps = []
+    for seed in range(30):
+        arrivals = sorted(v.arrived_at for v in run_simulation(SimulationConfig(), seed).vehicles)
+        gaps += [b - a for a, b in zip([0.0] + arrivals, arrivals)]
+    assert sum(gaps) / len(gaps) == pytest.approx(4.0, rel=0.08)
+
+
+def test_raw_trace_export(tmp_path):
+    from src.simulation import export_trace_csv, trace_tables
+
+    result = run_simulation(SimulationConfig(), seed=4)
+    tables = trace_tables(result)
+    assert len(tables["visits"]) == len(result.visits)
+    assert len(tables["vehicles"]) == result.arrivals
+    assert len(tables["history"]) == len(result.history)
+    paths = export_trace_csv(result, tmp_path)
+    assert sorted(p.name for p in paths) == ["history.csv", "vehicles.csv", "visits.csv"]
+    assert all(p.stat().st_size > 0 for p in paths)

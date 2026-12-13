@@ -157,6 +157,46 @@ class _Station:
             self.env.process(self.vehicle(self.arrivals))
 
 
+def trace_tables(result: RunResult) -> dict[str, list[dict]]:
+    """Flatten the raw trace into plain rows (one list per table).
+
+    Useful for analysis outside the metrics module, e.g. ``pandas.DataFrame(rows)``.
+    Snapshot rows have one column per stage queue and busy count.
+    """
+    visits = [{"vehicle_id": v.vehicle_id, "stage": v.stage, "queued_at": v.queued_at,
+               "started_at": v.started_at, "ended_at": v.ended_at,
+               "wait": v.started_at - v.queued_at, "service": v.ended_at - v.started_at}
+              for v in result.visits]
+    vehicles = [{"vehicle_id": v.vehicle_id, "arrived_at": v.arrived_at,
+                 "departed_at": v.departed_at, "system_time": v.departed_at - v.arrived_at,
+                 "outcome": v.outcome}
+                for v in result.vehicles]
+    history = [{"time": s.time, "in_system": s.in_system,
+                **{f"queue_{stage}": s.queues[stage] for stage in STAGES},
+                **{f"busy_{stage}": s.busy[stage] for stage in STAGES}}
+               for s in result.history]
+    return {"visits": visits, "vehicles": vehicles, "history": history}
+
+
+def export_trace_csv(result: RunResult, folder) -> list:
+    """Write visits.csv, vehicles.csv and history.csv to ``folder``; return the paths."""
+    import csv
+    from pathlib import Path
+
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    paths = []
+    for name, rows in trace_tables(result).items():
+        path = folder / f"{name}.csv"
+        with path.open("w", newline="", encoding="utf-8") as handle:
+            if rows:
+                writer = csv.DictWriter(handle, fieldnames=list(rows[0]))
+                writer.writeheader()
+                writer.writerows(rows)
+        paths.append(path)
+    return paths
+
+
 def run_simulation(config: SimulationConfig, seed: int, *,
                    failure_decider: FailureDecider | None = None,
                    arrival_times: Iterable[float] | None = None) -> RunResult:
