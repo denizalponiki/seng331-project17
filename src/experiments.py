@@ -97,7 +97,7 @@ def estimate_replication_count(pilot_runs: list[dict], beta: float = 1.0,
 
 def run_precision_study(config: SimulationConfig, pilot_n: int = 30,
                         beta: float = 1.0, confidence: float = 0.95,
-                        max_final_runs: int = 1000, seed_start: int = 10000) -> dict:
+                        max_final_runs: int = 10000, seed_start: int = 10000) -> dict:
     """Use a pilot to plan a fresh, fixed-size confirmation sample.
 
     Pilot and final seeds do not overlap. Final confidence intervals exclude
