@@ -1,34 +1,19 @@
 # SENG 331 — Project 17
 
-Periodic Vehicle Inspection Station with Re-Test Loop — a discrete-event simulation using Python and SimPy.
+Periodic Vehicle Inspection Station with Re-Test Loop. Finite-day discrete-event simulation in SimPy.
 
-**Status:** Initial project scaffold; simulation, metrics and experiments are not implemented yet. No results are claimed. The initial planning and scaffolding were AI-assisted; the team is responsible for implementation, verification and explaining its work.
+## Run and verify
+Python 3.11 or 3.12 recommended. From repository root:
 
-## Setup (Python 3.11 or 3.12 recommended)
-From the repository root:
 ```bash
-python -m venv .venv
-```
-On Windows PowerShell:
-```powershell
-.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+python -m pytest -q
+jupyter notebook Project17.ipynb
 ```
-Alternatively use `.venv\Scripts\python.exe -m pip install -r requirements.txt` if activation is blocked. Open the folder in VS Code, select the virtual environment as the Python interpreter and notebook kernel. Install Microsoft's Python and Jupyter extensions if needed.
 
-## Structure
-- `src/config.py` — baseline parameters and scenario settings
-- `src/contracts.py` — shared data interface
-- `src/simulation.py` — vehicle flow and SimPy model (TODO)
-- `src/metrics.py` and `src/visualization.py` — measurements and plots (TODO)
-- `src/experiments.py` — replications and scenarios (TODO)
-- `docs/` — design, assumptions, event graph draft and team plan
-- `tests/` — verification plan and future tests
-- `Project17.ipynb` — shared submission template (TODO)
+Alternatively open Project17.ipynb in Google Colab and Run all. The notebook includes actual simulation code, an event graph, performance tables, Q(t)/B(t) plots, confidence intervals, sensitivity analysis and the optional trace-driven 2D replay. The first cell installs dependencies. Download the executed notebook from the successful Actions run or save the executed Colab notebook.
 
-Read [architecture](docs/architecture.md) and [team plan](docs/team-plan.md) before coding. Work on separate feature branches and open pull requests into main. Do not edit the notebook concurrently. Run `python -m pytest` once tests exist.
+## Reference verification
+Commit 83395a3 passed 41 tests and executed all notebook cells. A 30-day pilot estimated 5,344 confirmation replications; all four final marginal 95% queue-delay intervals met beta = 1 minute. The baseline is a finite intake day plus drain, not steady state. The final notebook explicitly embeds plots even in a headless runner.
 
-## Deliverable
-One commented, runnable Jupyter notebook with the event graph, SimPy implementation, all required metrics, experiments and conclusions. Class presentation is shared. Target final integration December 15; Teams deadline December 16, 2026, 23:59. Verify demo dates with the instructor.
-
-Optional animation only after mandatory work is complete.
+See docs/architecture.md, docs/assumptions.md and docs/statistical-analysis.md for methodology. Review the event-graph notation, contributions and presentation schedule with the instructor. AI-assisted development; comply with course policy.

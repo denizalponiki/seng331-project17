@@ -1,0 +1,25 @@
+name: Project 17 verification
+on:
+  push:
+    branches: ['integration/project17']
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    env:
+      MPLBACKEND: Agg
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - run: python -m pip install -r requirements.txt
+      - run: python -m pytest -q
+      - run: jupyter nbconvert --to notebook --execute Project17.ipynb --output Project17-executed.ipynb --ExecutePreprocessor.timeout=600
+      - uses: actions/upload-artifact@v4
+        with:
+          name: executed-notebook
+          path: Project17-executed.ipynb
