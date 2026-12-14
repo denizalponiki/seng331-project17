@@ -1,34 +1,16 @@
 # SENG 331 — Project 17
 
-Periodic Vehicle Inspection Station with Re-Test Loop — a discrete-event simulation using Python and SimPy.
+Periodic Vehicle Inspection Station with Re-Test Loop.
 
-**Status:** Initial project scaffold; simulation, metrics and experiments are not implemented yet. No results are claimed. The initial planning and scaffolding were AI-assisted; the team is responsible for implementation, verification and explaining its work.
+Integration candidate: the simulation, metrics, visualization and experiments are combined. The notebook contains actual model code, event diagram and runnable analysis cells. No executed results are claimed until verification succeeds. AI-assisted development; team review and course-policy compliance required.
 
-## Setup (Python 3.11 or 3.12 recommended)
-From the repository root:
+## Run
+Python 3.11 or 3.12 recommended. From the repository root:
 ```bash
-python -m venv .venv
-```
-On Windows PowerShell:
-```powershell
-.\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+python -m pytest -q
+jupyter notebook Project17.ipynb
 ```
-Alternatively use `.venv\Scripts\python.exe -m pip install -r requirements.txt` if activation is blocked. Open the folder in VS Code, select the virtual environment as the Python interpreter and notebook kernel. Install Microsoft's Python and Jupyter extensions if needed.
+Or upload Project17.ipynb to Google Colab and Run all. The notebook is self-contained; its first code cell installs dependencies. Review all outputs, add the team's interpretation and save the executed notebook before submission.
 
-## Structure
-- `src/config.py` — baseline parameters and scenario settings
-- `src/contracts.py` — shared data interface
-- `src/simulation.py` — vehicle flow and SimPy model (TODO)
-- `src/metrics.py` and `src/visualization.py` — measurements and plots (TODO)
-- `src/experiments.py` — replications and scenarios (TODO)
-- `docs/` — design, assumptions, event graph draft and team plan
-- `tests/` — verification plan and future tests
-- `Project17.ipynb` — shared submission template (TODO)
-
-Read [architecture](docs/architecture.md) and [team plan](docs/team-plan.md) before coding. Work on separate feature branches and open pull requests into main. Do not edit the notebook concurrently. Run `python -m pytest` once tests exist.
-
-## Deliverable
-One commented, runnable Jupyter notebook with the event graph, SimPy implementation, all required metrics, experiments and conclusions. Class presentation is shared. Target final integration December 15; Teams deadline December 16, 2026, 23:59. Verify demo dates with the instructor.
-
-Optional animation only after mandatory work is complete.
+See docs/architecture.md, docs/assumptions.md and docs/statistical-analysis.md. Main and the original feature branches are intentionally preserved until verification and review.
