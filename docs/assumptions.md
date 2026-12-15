@@ -1,13 +1,24 @@
-# Proposed modeling assumptions — team review required
+# Modeling assumptions
 
-- Time unit: minutes. Empty initial system at time 0.
-- Vehicle arrivals follow exponential interarrival times with mean 4 minutes; first arrival occurs after the first sampled interval.
-- Accept arrivals strictly before 480 minutes, then complete all admitted vehicles. All time-weighted metrics use the entire observation period including any overtime. Report overtime separately if useful.
-- Single unlimited FCFS queue per resource group; adjustment is shared across tests.
-- Independent service samples and Bernoulli outcomes; no extra travel time, no breaks, no additional repair types.
-- Emissions normal distribution: resample non-positive durations. Python random.triangular takes low, high, mode (2, 5, 3).
-- Failure probabilities: emissions first 0.15, brake first 0.10, either re-test 0.20. Pre-inspection scenario halves only first-attempt probabilities.
-- Start with 30 independent runs per scenario; confidence level 95%; proposed absolute beta = 1 minute for queue-delay means. Review precision and computational cost with the team.
-- If a run has no visits to a stage, flag the undefined mean and state how it is handled, rather than substituting zero.
-- Pool each stage's queue visits within a run, including re-tests. Compute confidence intervals across independent run means, not individual vehicles.
-- These operational/experiment choices supplement the assignment; they are not instructor-specified. Verify course AI policy and demo dates separately.
+## Assignment parameters (given)
+| Input | Value |
+|---|---|
+| Interarrival time | Exponential, mean 4 min |
+| Registration | Triangular (2, 3, 5) min; 2 clerks |
+| Emissions test | Normal (8, 1.5) min; 2 lanes |
+| Brake/suspension test | Uniform (6, 10) min; 2 lanes |
+| Adjustment | Exponential, mean 15 min; 1 shared mechanic |
+| First-attempt failure | Emissions 0.15, brake 0.10 |
+| Re-test failure | 0.20 at either test; a second failure rejects the vehicle |
+
+## Team modeling choices (not given in the assignment)
+- Time unit: minutes. The station is empty at time 0; the first arrival occurs after the first sampled interarrival time.
+- Arrivals are accepted strictly before 480 minutes; every admitted vehicle is then served until the system drains. Time-weighted metrics use the whole observation period, including this overtime.
+- One unlimited FCFS queue per resource group. The adjustment bay is shared by both tests and remembers which test the vehicle must repeat.
+- Attempts are counted separately for each test, so a vehicle can be re-tested once at emissions and once at brake.
+- Service times and pass/fail outcomes are independent samples. There is no travel time between stations, no breaks and no other repair types.
+- Non-positive emissions samples are resampled. Python's `random.triangular` takes (low, high, mode), i.e. (2, 5, 3).
+- Pre-inspection scenario: only the first-attempt failure probabilities are halved (0.075 and 0.05); the re-test probability stays 0.20.
+- Statistics: 30 independent pilot days, 95% Student t intervals and an absolute half-width target beta = 1 minute for each mean queue delay; sensitivity scenarios use 30 independent days each.
+- A day with no visits to a stage has an undefined mean for that stage; it is excluded and counted, never replaced by zero.
+- Each stage's queue visits within a day are pooled (re-tests included). Confidence intervals are computed across independent day means, not individual vehicles.

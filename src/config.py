@@ -19,4 +19,4 @@ class SimulationConfig:
     emissions_failure: float = 0.15
     brake_failure: float = 0.10
     retest_failure: float = 0.20
-    arrival_cutoff: float = 480.0  # Proposed assumption, minutes
+    arrival_cutoff: float = 480.0  # Modeling assumption, minutes

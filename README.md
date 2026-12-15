@@ -16,4 +16,4 @@ Alternatively open Project17.ipynb in Google Colab and Run all. The notebook inc
 ## Reference verification
 Commit 83395a3 passed 41 tests and executed all notebook cells. A 30-day pilot estimated 5,344 confirmation replications; all four final marginal 95% queue-delay intervals met beta = 1 minute. The baseline is a finite intake day plus drain, not steady state. The final notebook explicitly embeds plots even in a headless runner.
 
-See docs/architecture.md, docs/assumptions.md and docs/statistical-analysis.md for methodology. Review the event-graph notation, contributions and presentation schedule with the instructor. AI-assisted development; comply with course policy.
+See docs/architecture.md, docs/assumptions.md and docs/statistical-analysis.md for methodology. The event graph (Schruben notation) is in docs/event-graph.md and docs/event-graph.svg; verified reference outputs are in results/reference-results.md. AI tools were used during development, as disclosed in the notebook.
