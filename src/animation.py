@@ -197,7 +197,7 @@ def animate_station(result: RunResult, max_frames: int = 120, interval: int = 13
     """Return a playable Matplotlib animation with real trace state and counters."""
     if max_frames<2 or interval<=0:
         raise ValueError("Need at least two frames and a positive interval")
-    fig,ax=plt.subplots(figsize=(14,8),dpi=85,facecolor=_BG)
+    fig,ax=plt.subplots(figsize=(14,8),dpi=72,facecolor=_BG)
     fig.subplots_adjust(left=.015,right=.985,bottom=.02,top=.98)
     times=[result.observation_end*i/(max_frames-1) for i in range(max_frames)]
     def draw(i):
