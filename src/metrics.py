@@ -1,4 +1,4 @@
-"""Compute performance metrics from the simulation trace."""
+"""Simülasyon kayıtlarından performans ölçütlerini hesaplar."""
 from typing import Any
 import numpy as np
 from .contracts import RunResult, STAGES
@@ -7,7 +7,7 @@ from .contracts import RunResult, STAGES
 def calculate_time_weighted_average(
     points: list[tuple[float, float]], observation_end: float
 ) -> float:
-    """Kesikli olay zaman serisi için zamana bağlı ortalama: (1/T) * sum(val * dt)."""
+    """Her değeri geçerli olduğu süreyle ağırlıklandırarak ortalamayı hesaplar."""
     if not points or observation_end <= 0:
         return 0.0
 
@@ -28,8 +28,8 @@ def calculate_time_weighted_average(
 
 
 def summarize(result: RunResult) -> dict[str, Any]:
-    """Return queue waits, time-weighted occupancy, utilization and vehicle outcomes."""
-    # --- 1. Kuyruk Bekleme Süreleri (Issue #4) ---
+    """Bekleme sürelerini, ortalama doluluğu, kullanım oranlarını ve araç sonuçlarını hesaplar."""
+    # Kuyrukta bekleme süreleri
     waits_by_stage: dict[str, list[float]] = {stage: [] for stage in STAGES}
     for visit in result.visits:
         if visit.stage in waits_by_stage:
@@ -40,7 +40,7 @@ def summarize(result: RunResult) -> dict[str, Any]:
         for stage, waits in waits_by_stage.items()
     }
 
-    # --- 2. Sistemde Kalış Süreleri ve Çıktı Grupları (Issue #4) ---
+    # Sistemde kalış süreleri ve muayene sonuçları
     all_sys_times: list[float] = []
     outcome_times: dict[str, list[float]] = {
         "direct_pass": [],
@@ -58,7 +58,7 @@ def summarize(result: RunResult) -> dict[str, Any]:
     rejected_count = len(outcome_times["rejected"])
     rejection_rate = (rejected_count / result.arrivals) if result.arrivals > 0 else None
 
-    # --- 3. Zamana Bağlı Kuyruk Uzunlukları, Popülasyon ve Kullanım Oranı (Issue #5) ---
+    # Zaman ağırlıklı kuyruk uzunlukları, sistemdeki araç sayısı ve kaynak kullanımı
     t_end = result.observation_end
     mean_queue_by_stage: dict[str, float] = {}
     utilization_by_stage: dict[str, float] = {}

@@ -1,16 +1,11 @@
-"""Presentation-quality replay of actual SimPy vehicle visits.
-
-Positions are schematic, not a physical traffic model. Queue counts, vehicle
-IDs, service intervals and exit counters come from RunResult, not invented
-animation events.
-"""
+"""Animasyondaki konumlar şematiktir. Araç numaraları, kuyruklar, işlem süreleri ve çıkış sayıları simülasyon kayıtlarından alınır."""
 import matplotlib.pyplot as plt
 from matplotlib.animation import FuncAnimation
 from matplotlib.patches import FancyBboxPatch, Rectangle, FancyArrowPatch
 from .contracts import RunResult, STAGES
 
 def frame_state(result: RunResult, time: float) -> dict:
-    """Vehicle IDs in queues and service at time t, using half-open intervals."""
+    """Belirtilen anda sırada ve işlemde olan araçları belirler. Başlangıç anı aralığa dahildir, bitiş anı hariçtir."""
     waiting = {stage: [] for stage in STAGES}
     serving = {stage: [] for stage in STAGES}
     for visit in result.visits:
@@ -28,7 +23,6 @@ def frame_state(result: RunResult, time: float) -> dict:
 
 
 
-# Dark control-room palette, with persistent colors for individual vehicles.
 _BG = "#0b1424"
 _PANEL = "#132238"
 _EDGE = "#30445d"
@@ -52,10 +46,9 @@ def _text(ax, x, y, text, size=10, color=_WHITE, weight="normal", ha="left"):
 
 
 def _car(ax, x, y, vid, scale=1.0):
-    """Top-view vehicle icon, preserving ID and color throughout its route."""
+    """Aracı güzergâh boyunca aynı numara ve renkle gösterir."""
     w,h=.43*scale,.66*scale
     color=_CARS[(vid-1)%len(_CARS)]
-    # Body, tires, front/rear glass, headlights.
     for wx in (x+.01*scale,x+w-.08*scale):
         for wy in (y+.12*scale,y+h-.23*scale):
             _box(ax,wx,wy,.07*scale,.13*scale,"#070d16","#070d16",.015*scale,0)
@@ -91,7 +84,7 @@ def _stage(ax,x,y,w,h,stage,label,number,state,result,time):
     _text(ax,x+w-.19,y+h-.25,f"{len(busy)}/{cap} BUSY",8.0,_ORANGE if len(busy)==cap else _GREEN,"bold","right")
     ax.plot([x+.18,x+w-.18],[y+h-.47,y+h-.47],color=_EDGE,lw=.8)
     _text(ax,x+.18,y+h-.67,f"FIFO QUEUE   {len(queue)} waiting",8.5,_MUTED,"bold")
-    # Up to eight visible cars; the true queue count is always displayed.
+    # En fazla sekiz araç çizilir. Sayaç kuyruktaki tüm araçları gösterir.
     visible=min(8,len(queue))
     for i in range(8):
         cx=x+.20+i*.49
@@ -129,7 +122,7 @@ def _stage(ax,x,y,w,h,stage,label,number,state,result,time):
 
 
 def render_station_frame(result: RunResult,time: float,ax=None,arrival_cutoff=480.0):
-    """Draw the facility at simulation time t; return the axis."""
+    """İstasyonun belirtilen andaki durumunu çizer."""
     if ax is None:
         _,ax=plt.subplots(figsize=(14,8),dpi=90,facecolor=_BG)
         ax.figure.subplots_adjust(left=.015,right=.985,bottom=.02,top=.98)
@@ -150,7 +143,7 @@ def render_station_frame(result: RunResult,time: float,ax=None,arrival_cutoff=48
         (4.15,"Approved",state["approved"],_GREEN),(8.05,"Rejected",state["rejected"],_RED),
         (11.95,"On site",onsite,_ORANGE)]:
         _kpi(ax,x,7.21,3.78,title,value,accent)
-    # Main route left to right. Dashed amber links indicate return loops, not physical transit.
+    # Kesikli oklar, ayardan sonra aynı teste dönüşü gösterir.
     y=4.18; w=4.65; h=2.78
     _stage(ax,.25,y,w,h,"registration","REGISTRATION","01",state,result,time)
     _stage(ax,5.67,y,w,h,"emissions","EMISSIONS","02",state,result,time)
@@ -174,12 +167,10 @@ def render_station_frame(result: RunResult,time: float,ax=None,arrival_cutoff=48
     _text(ax,1.30,1.78,"Reject after second failure",8.8,_MUTED)
     _text(ax,.50,1.32,"Car color follows vehicle ID.",8.2,_MUTED)
     _text(ax,.50,1.07,"Bay locations are illustrative.",8.2,_MUTED)
-    # Exit panel is below brake; leave left portion clear for re-test arrows.
     _box(ax,11.40,.79,4.34,1.03)
     _text(ax,11.62,1.52,"EXIT RESULTS",9,_WHITE,"bold")
     _text(ax,11.62,1.12,f"PASS  {state['approved']}",11,_GREEN,"bold")
     _text(ax,15.51,1.12,f"REJECT  {state['rejected']}",11,_RED,"bold","right")
-    # Replay timeline.
     _box(ax,.26,.37,15.48,.10,"#24364e","#24364e",.04,0)
     total=max(result.observation_end,1e-9)
     if time>0:
@@ -194,7 +185,7 @@ def render_station_frame(result: RunResult,time: float,ax=None,arrival_cutoff=48
 
 def animate_station(result: RunResult, max_frames: int = 120, interval: int = 130,
                     arrival_cutoff: float = 480.0):
-    """Return a playable Matplotlib animation with real trace state and counters."""
+    """Simülasyon kayıtlarından araç hareketlerini ve sayaçları gösteren bir animasyon oluşturur."""
     if max_frames<2 or interval<=0:
         raise ValueError("Need at least two frames and a positive interval")
     fig,ax=plt.subplots(figsize=(14,8),dpi=72,facecolor=_BG)

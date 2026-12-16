@@ -1,4 +1,4 @@
-"""Assignment parameters; operational assumptions are in docs/assumptions.md."""
+"""Tüm süreler dakika cinsindendir."""
 from dataclasses import dataclass
 
 @dataclass(frozen=True)
@@ -19,4 +19,4 @@ class SimulationConfig:
     emissions_failure: float = 0.15
     brake_failure: float = 0.10
     retest_failure: float = 0.20
-    arrival_cutoff: float = 480.0  # Modeling assumption, minutes
+    arrival_cutoff: float = 480.0  # Araç kabul süresi 480 dakika varsayılmıştır.

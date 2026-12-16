@@ -1,4 +1,4 @@
-"""Produce step plots for all resource groups and queues."""
+"""Kuyruk uzunluklarını ve meşgul kaynak sayılarını zaman içinde gösterir."""
 from typing import Any
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -16,11 +16,10 @@ def plot_state_history(
     result: RunResult,
     save_prefix: str | None = None,
 ) -> tuple[plt.Figure, plt.Figure]:
-    """Return Q(t) and B(t) step plot figures for all 4 stages."""
+    """Dört istasyon için Q(t) ve B(t) basamak grafiklerini oluşturur."""
     sorted_hist = sorted(result.history, key=lambda s: s.time)
     t_end = result.observation_end
 
-    # --- Q(t) Grafikleri (4 Kuyruk) ---
     fig_q, axes_q = plt.subplots(2, 2, figsize=(14, 9), sharex=True)
     axes_q = axes_q.flatten()
 
@@ -40,7 +39,6 @@ def plot_state_history(
     fig_q.suptitle("Time-Dependent Queue Lengths Q(t)", fontsize=14, fontweight="bold")
     fig_q.tight_layout()
 
-    # --- B(t) Grafikleri (4 Kaynak Grubu) ---
     fig_b, axes_b = plt.subplots(2, 2, figsize=(14, 9), sharex=True)
     axes_b = axes_b.flatten()
 
@@ -72,7 +70,7 @@ def plot_state_history(
 
 
 def create_baseline_tables(metrics: dict[str, Any]) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """Jupyter Notebook için istasyon bazlı ve sistem geneli özet tabloları oluşturur."""
+    """Her istasyon ve sistemin geneli için özet tablolar hazırlar."""
     def rounded(value, digits=3, scale=1):
         return "N/A" if value is None else round(value * scale, digits)
 
