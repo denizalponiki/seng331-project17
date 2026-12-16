@@ -1,16 +1,7 @@
-"""Simulation engine for the vehicle inspection station (issues #1-#3).
+"""Araçlar kayıt, egzoz ve fren testlerinden sırayla geçer.
 
-Flow of one vehicle (all times in minutes):
-    arrival -> registration -> emissions -> brake/suspension -> approved departure
-A first failure at emissions or brake sends the vehicle to the single shared
-adjustment bay and then back to the queue of the test it failed. A second
-failure at the same test rejects the vehicle, which departs immediately.
-Attempts are counted separately for each test.
-
-The engine also records the trace agreed in docs/architecture.md:
-every service visit (Visit), one VehicleResult per admitted vehicle and a
-Snapshot after every change of a queue, busy count or system population.
-"""
+İlk başarısızlıkta araç ortak ayar istasyonuna gider ve aynı testin kuyruğuna döner.
+Aynı testte ikinci kez başarısız olan araç reddedilir. Her testin deneme sayısı ayrı tutulur."""
 from __future__ import annotations
 
 import random
@@ -21,15 +12,14 @@ import simpy
 from .config import SimulationConfig
 from .contracts import STAGES, RunResult, Snapshot, VehicleResult, Visit
 
-# Signature of an optional outcome override used by deterministic tests:
-# (vehicle_id, stage, attempt) -> True if the test fails.
+# Doğrulama testlerinde True değeri, aracın ilgili denemede başarısız olduğunu gösterir.
 FailureDecider = Callable[[int, str, int], bool]
 
 TESTS = ("emissions", "brake")
 
 
 class _Station:
-    """Holds the SimPy resources, the random stream and the trace being recorded."""
+    """İstasyonun kaynaklarını, rastgele sayı üretecini ve olay kayıtlarını tutar."""
 
     def __init__(self, config: SimulationConfig, seed: int,
                  failure_decider: FailureDecider | None):
@@ -46,10 +36,9 @@ class _Station:
         for stage, capacity in self.capacities.items():
             if capacity < 1:
                 raise ValueError(f"{stage} capacity must be at least 1")
-        # simpy.Resource serves requests first come, first served.
+        # Araçlar geliş sırasına göre işlem görür.
         self.resources = {stage: simpy.Resource(self.env, capacity=capacity)
                           for stage, capacity in self.capacities.items()}
-        # Current state, mirrored in the history after every change.
         self.queues = dict.fromkeys(STAGES, 0)
         self.busy = dict.fromkeys(STAGES, 0)
         self.in_system = 0
@@ -57,23 +46,21 @@ class _Station:
         self.visits: list[Visit] = []
         self.vehicles: list[VehicleResult] = []
         self.history: list[Snapshot] = []
-        self._record()  # initial all-zero state at t=0
+        self._record()
 
-    # ----- trace helpers -------------------------------------------------
     def _record(self) -> None:
-        """Append a snapshot of the state *after* a change (dicts are copied)."""
+        """Her değişiklikten sonra durumun bir kopyasını kaydeder."""
         self.history.append(Snapshot(self.env.now, dict(self.queues),
                                      dict(self.busy), self.in_system))
 
-    # ----- random variates -----------------------------------------------
     def service_time(self, stage: str) -> float:
         c, rng = self.config, self.rng
         if stage == "registration":
-            # random.triangular takes (low, high, mode).
+            # Parametre sırası en küçük değer, en büyük değer ve moddur.
             return rng.triangular(c.registration_min, c.registration_max,
                                   c.registration_mode)
         if stage == "emissions":
-            # Normal(8, 1.5); non-positive samples are resampled.
+            # Süre sıfır veya negatif çıkarsa yeniden örnek alınır.
             while True:
                 duration = rng.normalvariate(c.emissions_mean, c.emissions_std)
                 if duration > 0:
@@ -92,9 +79,8 @@ class _Station:
         probability = first if attempt == 1 else c.retest_failure
         return self.rng.random() < probability
 
-    # ----- processes -----------------------------------------------------
     def serve(self, vehicle_id: int, stage: str):
-        """Queue for one unit of a resource group, get served, release it."""
+        """Araç sıraya girer ve işlem bitince kaynağı serbest bırakır."""
         queued_at = self.env.now
         self.queues[stage] += 1
         self._record()
@@ -122,11 +108,10 @@ class _Station:
             while True:
                 yield from self.serve(vehicle_id, stage)
                 if not self.test_fails(vehicle_id, stage, attempt):
-                    break  # passed this test, go to the next one
-                if attempt == 2:
-                    outcome = "rejected"  # second failure of the same test
                     break
-                # First failure: shared mechanic, then back to the same test.
+                if attempt == 2:
+                    outcome = "rejected"
+                    break
                 yield from self.serve(vehicle_id, "adjustment")
                 attempt = 2
                 outcome = "retest_pass"
@@ -138,7 +123,7 @@ class _Station:
         self.vehicles.append(VehicleResult(vehicle_id, arrived_at, self.env.now, outcome))
 
     def arrivals_process(self, arrival_times: Iterable[float] | None):
-        """Admit vehicles strictly before the cutoff (first one after one interval)."""
+        """İlk araç bir geliş aralığı sonra gelir. Kapanış anında ve sonrasında araç kabul edilmez."""
         cutoff = self.config.arrival_cutoff
         if arrival_times is None:
             def times():
@@ -158,11 +143,7 @@ class _Station:
 
 
 def trace_tables(result: RunResult) -> dict[str, list[dict]]:
-    """Flatten the raw trace into plain rows (one list per table).
-
-    Useful for analysis outside the metrics module, e.g. ``pandas.DataFrame(rows)``.
-    Snapshot rows have one column per stage queue and busy count.
-    """
+    """Kayıtları tablo satırlarına dönüştürür. Her istasyonun kuyruk uzunluğu ve meşgul kaynak sayısı ayrı sütunlarda yer alır."""
     visits = [{"vehicle_id": v.vehicle_id, "stage": v.stage, "queued_at": v.queued_at,
                "started_at": v.started_at, "ended_at": v.ended_at,
                "wait": v.started_at - v.queued_at, "service": v.ended_at - v.started_at}
@@ -179,7 +160,7 @@ def trace_tables(result: RunResult) -> dict[str, list[dict]]:
 
 
 def export_trace_csv(result: RunResult, folder) -> list:
-    """Write visits.csv, vehicles.csv and history.csv to ``folder``; return the paths."""
+    """Ziyaret, araç ve durum tablolarını CSV dosyalarına kaydeder ve dosya yollarını döndürür."""
     import csv
     from pathlib import Path
 
@@ -200,19 +181,14 @@ def export_trace_csv(result: RunResult, folder) -> list:
 def run_simulation(config: SimulationConfig, seed: int, *,
                    failure_decider: FailureDecider | None = None,
                    arrival_times: Iterable[float] | None = None) -> RunResult:
-    """Simulate one finite operating day and return the agreed trace.
-
-    Arrivals stop at ``config.arrival_cutoff``; every admitted vehicle is then
-    allowed to finish. ``failure_decider`` and ``arrival_times`` are optional
-    overrides used only by deterministic verification tests.
-    """
+    """Bir iş gününü simüle eder. Araç kabulü sona erdikten sonra içerideki tüm araçların işlemleri tamamlanır."""
     station = _Station(config, seed, failure_decider)
     station.env.process(station.arrivals_process(arrival_times))
-    station.env.run()  # runs until no events remain, i.e. the system has drained
+    station.env.run()
     observation_end = max(config.arrival_cutoff, station.env.now)
     if observation_end > station.env.now:
-        station.env.run(until=observation_end)  # idle time up to the cutoff
-    station._record()  # final snapshot at observation_end
+        station.env.run(until=observation_end)  # Sistem erken boşalırsa kapanışa kadar geçen boş süre de hesaba katılır.
+    station._record()
     return RunResult(
         arrivals=station.arrivals,
         observation_end=observation_end,

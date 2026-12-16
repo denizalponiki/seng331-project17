@@ -1,4 +1,4 @@
-"""Independent finite-day replications and Student t confidence intervals."""
+"""Bağımsız günlük simülasyonlar ve Student t dağılımına dayalı güven aralıkları."""
 from dataclasses import replace
 from math import ceil, isfinite, sqrt
 from statistics import mean, stdev
@@ -12,7 +12,7 @@ from .simulation import run_simulation
 
 
 def run_replications(config: SimulationConfig, seeds: list[int]) -> list[dict]:
-    """Return one summary per independent seed; retain seed for reproducibility."""
+    """Her tekrarın özetini ve sonucu yeniden üretmek için kullanılan rastgele sayı tohumunu saklar."""
     seeds = list(seeds)
     if not seeds or len(set(seeds)) != len(seeds):
         raise ValueError("Provide nonempty, distinct replication seeds.")
@@ -23,11 +23,9 @@ def run_replications(config: SimulationConfig, seeds: list[int]) -> list[dict]:
 
 
 def confidence_interval(values, confidence: float = 0.95) -> dict:
-    """Two-sided Student t interval for the mean of independent run means.
+    """Bağımsız tekrar ortalamaları için iki taraflı güven aralığını hesaplar.
 
-    Undefined (None or non-finite) observations are excluded and counted.
-    At least two valid observations are needed to estimate uncertainty.
-    """
+    Tanımsız ve sonlu olmayan değerleri dışarıda bırakıp sayar. En az iki geçerli gözlem gerekir."""
     if not 0 < confidence < 1:
         raise ValueError("confidence must be between 0 and 1")
     observations = list(values)
@@ -50,11 +48,7 @@ def confidence_interval(values, confidence: float = 0.95) -> dict:
 
 
 def queue_confidence_intervals(replications: list[dict], confidence: float = 0.95) -> dict:
-    """Compute an interval for each stage across independent replication means.
-
-    If a stage receives no visits in a run, its mean is undefined. The resulting
-    interval describes runs with defined stage means; excluded counts are reported.
-    """
+    """Her istasyon için güven aralığını hesaplar. İstasyona araç gelmeyen tekrarları ayrı sayar ve hesaba katmaz."""
     return {
         stage: confidence_interval(
             (run["mean_wait_by_stage"][stage] for run in replications), confidence
@@ -65,12 +59,9 @@ def queue_confidence_intervals(replications: list[dict], confidence: float = 0.9
 
 def estimate_replication_count(pilot_runs: list[dict], beta: float = 1.0,
                                confidence: float = 0.95) -> dict:
-    """Estimate a common final sample size from independent pilot runs.
+    """Pilot çalışmadaki t kritik değeri ve standart sapmayla gereken tekrar sayısını tahmin eder.
 
-    Use the pilot t critical value and sample standard deviation. Adjust the
-    requested number of runs for the observed fraction of defined queue means.
-    A zero observed variance is not evidence that no further runs are needed.
-    """
+    Hesapta geçerli kuyruk ortalamalarının oranını dikkate alır. Pilot varyansının sıfır çıkması ek tekrar gerekmediğini göstermez."""
     if not isfinite(beta) or beta <= 0:
         raise ValueError("beta must be positive and finite")
     if not 0 < confidence < 1 or len(pilot_runs) < 2:
@@ -98,19 +89,17 @@ def estimate_replication_count(pilot_runs: list[dict], beta: float = 1.0,
 def run_precision_study(config: SimulationConfig, pilot_n: int = 30,
                         beta: float = 1.0, confidence: float = 0.95,
                         max_final_runs: int = 10000, seed_start: int = 10000) -> dict:
-    """Use a pilot to plan a fresh, fixed-size confirmation sample.
+    """Pilot çalışmayla nihai tekrar sayısını önceden belirler.
 
-    Pilot and final seeds do not overlap. Final confidence intervals exclude
-    pilot data. Report any unmet precision rather than repeatedly checking and
-    stopping on the same final data (which can affect nominal CI coverage).
-    """
+    İki aşamada farklı rastgele sayı tohumları kullanılır. Nihai güven aralıklarına pilot verileri dahil edilmez.
+    Hedeflenen hassasiyete ulaşılamayan durumlar ayrıca raporlanır."""
     if pilot_n < 2 or max_final_runs < pilot_n:
         raise ValueError("Require 2 <= pilot_n <= max_final_runs")
     if not isfinite(beta) or beta <= 0 or not 0 < confidence < 1:
         raise ValueError("Invalid beta or confidence")
     pilot = run_replications(config, list(range(seed_start, seed_start + pilot_n)))
     plan = estimate_replication_count(pilot, beta, confidence)
-    # If a stage cannot be estimated from the pilot, use the cap and flag it.
+    # Pilot veriler yetersizse üst sınırı kullan ve ilgili istasyonu işaretle.
     requested = plan["required_runs"]
     final_n = min(requested, max_final_runs) if requested is not None else max_final_runs
     final_start = seed_start + pilot_n
@@ -128,7 +117,7 @@ def run_precision_study(config: SimulationConfig, pilot_n: int = 30,
 
 
 def scenario_configs(base: SimulationConfig | None = None) -> dict:
-    """Baseline and all assignment-specified one-factor changes."""
+    """Temel senaryoyu ve her seferinde tek bir etkenin değiştiği senaryoları oluşturur."""
     base = SimulationConfig() if base is None else base
     return {
         "baseline": base,
@@ -146,7 +135,7 @@ def _mean_defined(values):
 
 
 def summarize_scenario(replications: list[dict]) -> dict:
-    """Average run-level performance metrics; each independent day weighs equally."""
+    """Performans ortalamalarını hesaplarken her güne eşit ağırlık verir."""
     result = {}
     for key in ("mean_system_time", "mean_number_in_system", "rejection_rate"):
         result[key] = _mean_defined(run[key] for run in replications)
@@ -165,7 +154,7 @@ def summarize_scenario(replications: list[dict]) -> dict:
 
 def run_scenarios(base: SimulationConfig | None = None, replications: int = 30,
                   confidence: float = 0.95, seed_start: int = 1000000) -> dict:
-    """Run each scenario with distinct seeds and return metrics and queue CIs."""
+    """Her senaryoyu farklı tohumlarla çalıştırıp performans ölçütlerini ve kuyruklara ait güven aralıklarını döndürür."""
     if replications < 2 or not 0 < confidence < 1:
         raise ValueError("Need at least two replications and a valid confidence level")
     results = {}

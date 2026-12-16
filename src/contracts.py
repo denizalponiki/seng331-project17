@@ -1,4 +1,4 @@
-"""Agreed interfaces for parallel development. All times are in minutes."""
+"""Simülasyon kayıtlarında kullanılan veri yapıları."""
 from dataclasses import dataclass
 from typing import Literal
 
